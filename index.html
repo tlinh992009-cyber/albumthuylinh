@@ -244,7 +244,8 @@
             return hashArray.map(b => b.toString(16).padStart(2, "0")).join("");
         };
 
-        window.compressImageFile = function(file, maxWidth = 1280, quality = 0.78) {
+        // Nén ảnh gọn nhẹ để mỗi ảnh nằm an toàn trong giới hạn 1MB của Firestore
+        window.compressImageFile = function(file, maxWidth = 960, quality = 0.68) {
             return new Promise((resolve, reject) => {
                 const reader = new FileReader();
                 reader.readAsDataURL(file);
@@ -266,7 +267,13 @@
                         const ctx = canvas.getContext("2d");
                         ctx.drawImage(img, 0, 0, width, height);
 
-                        resolve(canvas.toDataURL("image/jpeg", quality));
+                        let output = canvas.toDataURL("image/jpeg", quality);
+                        let currentQuality = quality;
+                        while (output.length > 780000 && currentQuality > 0.35) {
+                            currentQuality -= 0.1;
+                            output = canvas.toDataURL("image/jpeg", currentQuality);
+                        }
+                        resolve(output);
                     };
                     img.onerror = reject;
                 };
@@ -312,14 +319,26 @@
                 }
 
                 let html = "";
-                snap.forEach((docSnap) => {
+                for (const docSnap of snap.docs) {
                     const album = docSnap.data();
                     const id = docSnap.id;
                     const isLocked = Boolean(album.passwordHash);
-                    const count = (album.photos || []).length;
+
+                    // Đếm ảnh từ subcollection photos (kèm tương thích ngược nếu còn ảnh cũ trong mảng photos)
+                    const photosSnap = await getDocs(collection(db, "albums", id, "photos"));
+                    const legacyCount = (album.photos || []).length;
+                    const count = photosSnap.size + legacyCount;
+
+                    let firstPhotoUrl = "";
+                    if (!photosSnap.empty) {
+                        firstPhotoUrl = photosSnap.docs[0].data().url || "";
+                    } else if (legacyCount > 0) {
+                        firstPhotoUrl = album.photos[0].url || "";
+                    }
+
                     const cover = isLocked
                         ? "https://via.placeholder.com/600x400/d9f0ec/2b6f6a?text=Album+Bi+Mat"
-                        : (album.coverUrl || (album.photos && album.photos[0]?.url) || "https://via.placeholder.com/600x400/e5f4f1/45847e?text=Album+Pastel");
+                        : (album.coverUrl || firstPhotoUrl || "https://via.placeholder.com/600x400/e5f4f1/45847e?text=Album+Pastel");
 
                     html += `
                         <div onclick="requestOpenAlbum('${id}')" class="pastel-card rounded-3xl overflow-hidden hover:border-[#6ebcb2] transition cursor-pointer group flex flex-col">
@@ -351,7 +370,7 @@
                             </div>
                         </div>
                     `;
-                });
+                }
                 grid.innerHTML = html;
             } catch (err) {
                 grid.innerHTML = `<p class="text-[#a83b3b] col-span-full text-center py-8">Lỗi tải album: ${err.message}</p>`;
@@ -370,7 +389,7 @@
             const passwordHash = await window.hashPassword(rawPassword);
             let coverUrl = "";
             if (coverFile) {
-                coverUrl = await window.compressImageFile(coverFile, 800, 0.75);
+                coverUrl = await window.compressImageFile(coverFile, 720, 0.65);
             }
 
             try {
@@ -379,7 +398,6 @@
                     description,
                     coverUrl,
                     passwordHash,
-                    photos: [],
                     createdAt: serverTimestamp()
                 });
                 document.getElementById("newAlbumTitle").value = "";
@@ -410,7 +428,7 @@
                 document.getElementById("unlockAlbumModal").classList.remove("hidden");
                 document.getElementById("unlockPasswordInput").focus();
             } else {
-                renderAlbumDetailData(albumId, album);
+                await renderAlbumDetailData(albumId, album);
             }
         };
 
@@ -424,15 +442,14 @@
                 const { id, data } = window.pendingUnlockAlbum;
                 window.pendingUnlockAlbum = null;
                 window.closeUnlockModal();
-                renderAlbumDetailData(id, data);
+                await renderAlbumDetailData(id, data);
             } else {
                 document.getElementById("unlockErrorText").classList.remove("hidden");
             }
         };
 
-        function renderAlbumDetailData(albumId, album) {
+        async function renderAlbumDetailData(albumId, album) {
             window.currentAlbumId = albumId;
-            window.currentPhotos = album.photos || [];
 
             document.getElementById("albumsView").classList.add("hidden");
             document.getElementById("albumDetailView").classList.remove("hidden");
@@ -443,6 +460,32 @@
             document.getElementById("detailLockBadge").classList.toggle("hidden", !album.passwordHash);
             document.getElementById("btnDeleteCurrentAlbum").onclick = () => window.deleteCurrentAlbum(albumId);
 
+            await refreshAlbumPhotos(album);
+        }
+
+        async function refreshAlbumPhotos(albumData = null) {
+            if (!window.currentAlbumId) return;
+            let album = albumData;
+            if (!album) {
+                const snap = await getDoc(doc(db, "albums", window.currentAlbumId));
+                album = snap.exists() ? snap.data() : {};
+            }
+
+            const subSnap = await getDocs(query(collection(db, "albums", window.currentAlbumId, "photos"), orderBy("createdAt", "desc")));
+            const subPhotos = subSnap.docs.map(d => ({
+                id: d.id,
+                isLegacy: false,
+                ...d.data()
+            }));
+
+            const legacyPhotos = (album.photos || []).map((p, idx) => ({
+                id: `legacy_${idx}`,
+                isLegacy: true,
+                legacyIndex: idx,
+                ...p
+            }));
+
+            window.currentPhotos = [...subPhotos, ...legacyPhotos];
             renderPhotosGrid();
         }
 
@@ -500,29 +543,27 @@
             const progressText = document.getElementById("uploadProgressText");
             progressBox.classList.remove("hidden");
 
+            let uploadedCount = 0;
             try {
-                const newItems = [];
                 for (let i = 0; i < files.length; i++) {
                     progressText.innerText = `Đang tối ưu và tải ảnh ${i + 1}/${files.length}: ${files[i].name}...`;
-                    const compressedUrl = await window.compressImageFile(files[i], 1280, 0.78);
-                    newItems.push({
+                    const compressedUrl = await window.compressImageFile(files[i], 960, 0.68);
+                    await addDoc(collection(db, "albums", window.currentAlbumId, "photos"), {
                         name: files[i].name,
                         url: compressedUrl,
-                        uploadedAt: new Date().toISOString()
+                        createdAt: serverTimestamp()
                     });
+                    uploadedCount++;
                 }
 
-                const updatedPhotos = [...newItems, ...window.currentPhotos];
-                await updateDoc(doc(db, "albums", window.currentAlbumId), {
-                    photos: updatedPhotos
-                });
-
-                window.currentPhotos = updatedPhotos;
-                renderPhotosGrid();
+                await refreshAlbumPhotos();
                 event.target.value = "";
-                alert(`Đã tải lên thành công ${newItems.length} ảnh!`);
+                alert(`Đã tải lên thành công ${uploadedCount} ảnh!`);
             } catch (err) {
-                alert("Lỗi tải ảnh: " + err.message);
+                if (uploadedCount > 0) {
+                    await refreshAlbumPhotos();
+                }
+                alert(`Đã tải được ${uploadedCount}/${files.length} ảnh. Lỗi: ${err.message}`);
             } finally {
                 progressBox.classList.add("hidden");
             }
@@ -530,13 +571,22 @@
 
         window.deletePhotoFromAlbum = async function(index) {
             if (!confirm("Bạn muốn xóa ảnh này khỏi album?")) return;
+            const photo = window.currentPhotos[index];
+            if (!photo || !window.currentAlbumId) return;
+
             try {
-                const updatedPhotos = window.currentPhotos.filter((_, idx) => idx !== index);
-                await updateDoc(doc(db, "albums", window.currentAlbumId), {
-                    photos: updatedPhotos
-                });
-                window.currentPhotos = updatedPhotos;
-                renderPhotosGrid();
+                if (photo.isLegacy) {
+                    const docRef = doc(db, "albums", window.currentAlbumId);
+                    const snap = await getDoc(docRef);
+                    if (snap.exists()) {
+                        const list = snap.data().photos || [];
+                        const nextList = list.filter((_, idx) => idx !== photo.legacyIndex);
+                        await updateDoc(docRef, { photos: nextList });
+                    }
+                } else {
+                    await deleteDoc(doc(db, "albums", window.currentAlbumId, "photos", photo.id));
+                }
+                await refreshAlbumPhotos();
             } catch (err) {
                 alert("Lỗi xóa ảnh: " + err.message);
             }
@@ -545,6 +595,10 @@
         window.deleteCurrentAlbum = async function(albumId) {
             if (!confirm("Xóa vĩnh viễn album này và toàn bộ ảnh bên trong?")) return;
             try {
+                const photosSnap = await getDocs(collection(db, "albums", albumId, "photos"));
+                for (const pDoc of photosSnap.docs) {
+                    await deleteDoc(doc(db, "albums", albumId, "photos", pDoc.id));
+                }
                 await deleteDoc(doc(db, "albums", albumId));
                 alert("Đã xóa album!");
                 window.showAlbumsList();
