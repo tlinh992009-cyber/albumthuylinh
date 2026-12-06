@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Album Ảnh Xanh Pastel - Truyện hay Gn</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            background: linear-gradient(160deg, #edf8f6 0%, #e3f2fd 55%, #f2f9f7 100%);
+            color: #1e3a3a;
+        }
+        .pastel-card {
+            background-color: rgba(255, 255, 255, 0.9);
+            border: 1px solid #cce7e2;
+            box-shadow: 0 10px 25px -10px rgba(64, 138, 130, 0.22);
+        }
+        .pastel-input {
+            background-color: #f4fbf9;
+            border: 1px solid #bfe0da;
+            color: #1e3a3a;
+        }
+        .pastel-input:focus {
+            outline: none;
+            border-color: #6ab5ab;
+            box-shadow: 0 0 0 3px rgba(106, 181, 171, 0.22);
+        }
+        .pastel-btn-primary {
+            background: linear-gradient(135deg, #6ec3b8 0%, #78b7dc 100%);
+            color: #ffffff;
+        }
+        .pastel-btn-primary:hover {
+            background: linear-gradient(135deg, #5cb3a7 0%, #65a6cd 100%);
+        }
+        .modal-backdrop {
+            background-color: rgba(30, 58, 58, 0.45);
+            backdrop-filter: blur(4px);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Header -->
+    <header class="bg-white/85 backdrop-blur-md border-b border-[#cce7e2] sticky top-0 z-30 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 py-3.5 flex flex-wrap justify-between items-center gap-3">
+            <div class="flex items-center space-x-3">
+                <button id="btnBackAlbums" onclick="showAlbumsList()" class="hidden bg-[#e4f3f0] hover:bg-[#d1eae5] text-[#265c58] border border-[#b9ddd6] px-3 py-1.5 rounded-xl text-xs font-bold transition">
+                    <i class="fas fa-arrow-left mr-1"></i> Danh sách Album
+                </button>
+                <h1 onclick="showAlbumsList()" class="text-xl md:text-2xl font-extrabold text-[#2b6f6a] cursor-pointer flex items-center">
+                    <span class="w-9 h-9 rounded-xl bg-[#d8f1ec] text-[#35857e] flex items-center justify-center mr-2.5 border border-[#b6e1d9]">
+                        <i class="fas fa-spa text-base"></i>
+                    </span>
+                    <span>Album Ảnh Pastel</span>
+                </h1>
+            </div>
+
+            <div class="flex items-center space-x-2.5" id="userStatusBar">
+                <span class="text-xs text-[#567c79]">Đang kết nối...</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main -->
+    <main class="flex-grow max-w-7xl w-full mx-auto p-4 md:p-6">
+        <!-- Màn hình danh sách Album -->
+        <section id="albumsView" class="space-y-6">
+            <div class="pastel-card rounded-3xl p-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                <div>
+                    <span class="inline-block bg-[#dff3ef] text-[#2e7872] text-xs font-bold px-3 py-1 rounded-full border border-[#bce3dc] mb-2">
+                        <i class="fas fa-cloud mr-1"></i> Đồng bộ nhiều thiết bị
+                    </span>
+                    <h2 class="text-2xl font-extrabold text-[#1f4744]">Album Cá Nhân Bảo Mật Mật Khẩu</h2>
+                    <p class="text-sm text-[#4f726f] mt-1">Tạo album riêng tư, đặt mật khẩu bảo vệ và đăng ảnh dễ dàng từ điện thoại hoặc máy tính.</p>
+                </div>
+                <button onclick="openCreateAlbumModal()" class="pastel-btn-primary px-5 py-3 rounded-2xl text-sm font-extrabold shadow-md transition transform hover:-translate-y-0.5 flex items-center space-x-2">
+                    <i class="fas fa-folder-plus"></i> <span>Tạo Album Mới</span>
+                </button>
+            </div>
+
+            <div id="albumsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                <p class="text-[#567c79] col-span-full text-center py-10">Đang tải danh sách album...</p>
+            </div>
+        </section>
+
+        <!-- Màn hình chi tiết 1 Album -->
+        <section id="albumDetailView" class="hidden space-y-6">
+            <div class="pastel-card rounded-3xl p-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                <div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <h2 id="detailAlbumTitle" class="text-2xl font-extrabold text-[#1f4744]"></h2>
+                        <span id="detailLockBadge" class="hidden bg-[#fff4d6] text-[#9a6714] border border-[#f3d48e] text-xs font-bold px-2.5 py-0.5 rounded-full">
+                            <i class="fas fa-lock mr-1"></i> Có mật khẩu
+                        </span>
+                    </div>
+                    <p id="detailAlbumDesc" class="text-sm text-[#4f726f] mt-1"></p>
+                    <p id="detailPhotoCount" class="text-xs text-[#37847d] font-bold mt-2"></p>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
+                    <label class="cursor-pointer bg-[#68be9f] hover:bg-[#57ae8e] text-white px-4 py-2.5 rounded-xl text-xs font-extrabold shadow-sm transition flex items-center space-x-2">
+                        <i class="fas fa-cloud-upload-alt text-sm"></i>
+                        <span>Đăng Ảnh Từ Thiết Bị</span>
+                        <input type="file" id="uploadPhotosInput" accept="image/*" multiple class="hidden" onchange="handleUploadPhotos(event)">
+                    </label>
+                    <button onclick="openChangePasswordModal()" class="bg-[#fff3d1] hover:bg-[#fae6ae] text-[#8d5e12] border border-[#efd084] px-3.5 py-2.5 rounded-xl text-xs font-bold transition">
+                        <i class="fas fa-key mr-1"></i> Mật khẩu
+                    </button>
+                    <button id="btnDeleteCurrentAlbum" class="bg-[#ffe3e3] hover:bg-[#ffd0d0] text-[#a83b3b] border border-[#f5b8b8] px-3.5 py-2.5 rounded-xl text-xs font-bold transition">
+                        <i class="fas fa-trash mr-1"></i> Xóa Album
+                    </button>
+                </div>
+            </div>
+
+            <div id="uploadProgressBar" class="hidden pastel-card rounded-2xl p-4 text-xs text-[#2b6f6a] font-bold">
+                <i class="fas fa-spinner fa-spin mr-2"></i> <span id="uploadProgressText">Đang xử lý và tải ảnh lên...</span>
+            </div>
+
+            <div id="photosGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4"></div>
+        </section>
+    </main>
+
+    <!-- Modal Tạo Album -->
+    <div id="createAlbumModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop">
+        <div class="bg-white border border-[#cce7e2] rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+            <div class="flex justify-between items-center border-b border-[#e3f1ee] pb-3">
+                <h3 class="text-lg font-extrabold text-[#2b6f6a]"><i class="fas fa-folder-plus mr-2 text-[#5db3a7]"></i> Tạo Album Mới</h3>
+                <button onclick="closeCreateAlbumModal()" class="text-[#6d8f8c] hover:text-[#1f4744]"><i class="fas fa-times"></i></button>
+            </div>
+            <form onsubmit="handleCreateAlbum(event)" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-[#2f5653] mb-1">Tên Album *</label>
+                    <input type="text" id="newAlbumTitle" required placeholder="Ví dụ: Kỷ niệm xanh mát..." class="w-full pastel-input rounded-xl px-3.5 py-2.5 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-[#8d5e12] mb-1">Mật khẩu album (để trống nếu không khóa)</label>
+                    <input type="password" id="newAlbumPassword" placeholder="Nhập mật khẩu bảo vệ album..." class="w-full pastel-input rounded-xl px-3.5 py-2.5 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-[#2f5653] mb-1">Mô tả ngắn</label>
+                    <textarea id="newAlbumDesc" rows="2" placeholder="Ghi chú cho album..." class="w-full pastel-input rounded-xl px-3.5 py-2.5 text-sm"></textarea>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-[#2f5653] mb-1">Ảnh bìa album (tùy chọn)</label>
+                    <input type="file" id="newAlbumCover" accept="image/*" class="w-full pastel-input rounded-xl p-2 text-xs">
+                </div>
+                <div class="flex justify-end space-x-2 pt-2">
+                    <button type="button" onclick="closeCreateAlbumModal()" class="px-4 py-2 bg-[#edf5f3] hover:bg-[#dff0ec] text-[#3c6360] rounded-xl text-xs font-bold">Hủy</button>
+                    <button type="submit" class="px-5 py-2 pastel-btn-primary rounded-xl text-xs font-extrabold shadow-sm">Tạo Album</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Nhập Mật Khẩu Mở Album -->
+    <div id="unlockAlbumModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop">
+        <div class="bg-white border border-[#f2d692] rounded-3xl max-w-sm w-full p-6 space-y-4 shadow-2xl">
+            <div class="flex justify-between items-center border-b border-[#f5ebd0] pb-3">
+                <h3 class="text-base font-extrabold text-[#9a6714]"><i class="fas fa-lock mr-2"></i> Album Đã Khóa</h3>
+                <button onclick="closeUnlockModal()" class="text-[#6d8f8c] hover:text-[#1f4744]"><i class="fas fa-times"></i></button>
+            </div>
+            <form onsubmit="handleUnlockSubmit(event)" class="space-y-4">
+                <p id="unlockAlbumNameText" class="text-xs text-[#3f625f]">Nhập mật khẩu để mở album:</p>
+                <input type="password" id="unlockPasswordInput" required autofocus placeholder="Nhập mật khẩu..." class="w-full pastel-input rounded-xl px-3.5 py-2.5 text-sm">
+                <p id="unlockErrorText" class="hidden text-xs text-[#c24141] font-bold">Mật khẩu không đúng, vui lòng thử lại.</p>
+                <div class="flex justify-end space-x-2 pt-1">
+                    <button type="button" onclick="closeUnlockModal()" class="px-4 py-2 bg-[#edf5f3] hover:bg-[#dff0ec] text-[#3c6360] rounded-xl text-xs font-bold">Hủy</button>
+                    <button type="submit" class="px-5 py-2 bg-[#e4b354] hover:bg-[#d7a442] text-white rounded-xl text-xs font-extrabold shadow-sm">Mở Khóa</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Đổi / Gỡ Mật Khẩu Album -->
+    <div id="changePasswordModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop">
+        <div class="bg-white border border-[#cce7e2] rounded-3xl max-w-sm w-full p-6 space-y-4 shadow-2xl">
+            <div class="flex justify-between items-center border-b border-[#e3f1ee] pb-3">
+                <h3 class="text-base font-extrabold text-[#2b6f6a]"><i class="fas fa-key mr-2 text-[#e4b354]"></i> Cập Nhật Mật Khẩu Album</h3>
+                <button onclick="closeChangePasswordModal()" class="text-[#6d8f8c] hover:text-[#1f4744]"><i class="fas fa-times"></i></button>
+            </div>
+            <form onsubmit="handleChangePasswordSubmit(event)" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-[#2f5653] mb-1">Mật khẩu mới (để trống để gỡ khóa)</label>
+                    <input type="password" id="updateAlbumPasswordInput" placeholder="Nhập mật khẩu mới..." class="w-full pastel-input rounded-xl px-3.5 py-2.5 text-sm">
+                </div>
+                <div class="flex justify-end space-x-2 pt-1">
+                    <button type="button" onclick="closeChangePasswordModal()" class="px-4 py-2 bg-[#edf5f3] hover:bg-[#dff0ec] text-[#3c6360] rounded-xl text-xs font-bold">Hủy</button>
+                    <button type="submit" class="px-5 py-2 pastel-btn-primary rounded-xl text-xs font-extrabold shadow-sm">Lưu</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Xem Ảnh Lớn (Lightbox) -->
+    <div id="lightboxModal" onclick="closeLightbox()" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop">
+        <div onclick="event.stopPropagation()" class="bg-white border border-[#cce7e2] rounded-3xl max-w-4xl w-full p-4 space-y-3 shadow-2xl">
+            <div class="flex justify-between items-center px-2">
+                <span id="lightboxCaption" class="text-xs text-[#2f5653] font-bold truncate"></span>
+                <div class="flex items-center space-x-3">
+                    <a id="lightboxDownloadBtn" download="photo.jpg" class="text-xs pastel-btn-primary px-3 py-1.5 rounded-lg font-bold">
+                        <i class="fas fa-download mr-1"></i> Tải ảnh
+                    </a>
+                    <button onclick="closeLightbox()" class="text-[#6d8f8c] hover:text-[#1f4744] text-lg"><i class="fas fa-times"></i></button>
+                </div>
+            </div>
+            <div class="flex justify-center items-center max-h-[75vh] overflow-hidden rounded-2xl bg-[#eef7f5]">
+                <img id="lightboxImg" src="" alt="Preview" class="max-h-[75vh] object-contain">
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+        import { getFirestore, collection, addDoc, getDocs, doc, getDoc, updateDoc, deleteDoc, query, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyCnk_ubHwUVK_Z8EScWZufJSPnH4d0a9p8",
+            authDomain: "truyenhaygn.firebaseapp.com",
+            projectId: "truyenhaygn",
+            storageBucket: "truyenhaygn.appspot.com",
+            messagingSenderId: "608010144020",
+            appId: "1:608010144020:web:3a7965447f7c74246bda01",
+            measurementId: "G-JQ54X4X0C8"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        window.db = db;
+        window.auth = auth;
+        window.currentAlbumId = null;
+        window.currentPhotos = [];
+        window.pendingUnlockAlbum = null;
+
+        window.hashPassword = async function(plainText) {
+            if (!plainText) return "";
+            const encoder = new TextEncoder();
+            const data = encoder.encode(plainText);
+            const hashBuffer = await crypto.subtle.digest("SHA-256", data);
+            const hashArray = Array.from(new Uint8Array(hashBuffer));
+            return hashArray.map(b => b.toString(16).padStart(2, "0")).join("");
+        };
+
+        window.compressImageFile = function(file, maxWidth = 1280, quality = 0.78) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.readAsDataURL(file);
+                reader.onload = (event) => {
+                    const img = new Image();
+                    img.src = event.target.result;
+                    img.onload = () => {
+                        let width = img.width;
+                        let height = img.height;
+
+                        if (width > maxWidth) {
+                            height = Math.round((height * maxWidth) / width);
+                            width = maxWidth;
+                        }
+
+                        const canvas = document.createElement("canvas");
+                        canvas.width = width;
+                        canvas.height = height;
+                        const ctx = canvas.getContext("2d");
+                        ctx.drawImage(img, 0, 0, width, height);
+
+                        resolve(canvas.toDataURL("image/jpeg", quality));
+                    };
+                    img.onerror = reject;
+                };
+                reader.onerror = reject;
+            });
+        };
+
+        onAuthStateChanged(auth, async (user) => {
+            const bar = document.getElementById("userStatusBar");
+            if (user) {
+                bar.innerHTML = `
+                    <span class="bg-[#dff3ef] text-[#2b6f6a] border border-[#bce3dc] px-3 py-1 rounded-full text-xs font-bold">
+                        <i class="fas fa-sync-alt mr-1"></i> Đã đồng bộ đám mây
+                    </span>
+                `;
+                await loadAlbums();
+            } else {
+                bar.innerHTML = `<span class="text-xs text-[#8d5e12]">Đang khởi tạo phiên...</span>`;
+                try {
+                    await signInAnonymously(auth);
+                } catch (e) {
+                    bar.innerHTML = `<span class="text-xs text-[#a83b3b]">Chế độ cục bộ</span>`;
+                    await loadAlbums();
+                }
+            }
+        });
+
+        window.loadAlbums = async function() {
+            const grid = document.getElementById("albumsGrid");
+            try {
+                const q = query(collection(db, "albums"), orderBy("createdAt", "desc"));
+                const snap = await getDocs(q);
+
+                if (snap.empty) {
+                    grid.innerHTML = `
+                        <div class="col-span-full pastel-card rounded-3xl p-10 text-center space-y-3">
+                            <i class="fas fa-photo-video text-4xl text-[#5db3a7]"></i>
+                            <p class="text-[#26524e] font-bold">Bạn chưa có album nào.</p>
+                            <p class="text-xs text-[#577b78]">Nhấn "Tạo Album Mới" để bắt đầu tạo album có mật khẩu.</p>
+                        </div>
+                    `;
+                    return;
+                }
+
+                let html = "";
+                snap.forEach((docSnap) => {
+                    const album = docSnap.data();
+                    const id = docSnap.id;
+                    const isLocked = Boolean(album.passwordHash);
+                    const count = (album.photos || []).length;
+                    const cover = isLocked
+                        ? "https://via.placeholder.com/600x400/d9f0ec/2b6f6a?text=Album+Bi+Mat"
+                        : (album.coverUrl || (album.photos && album.photos[0]?.url) || "https://via.placeholder.com/600x400/e5f4f1/45847e?text=Album+Pastel");
+
+                    html += `
+                        <div onclick="requestOpenAlbum('${id}')" class="pastel-card rounded-3xl overflow-hidden hover:border-[#6ebcb2] transition cursor-pointer group flex flex-col">
+                            <div class="h-48 bg-[#e5f3f0] overflow-hidden relative">
+                                <img src="${cover}" alt="${album.title}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300 ${isLocked ? 'blur-sm opacity-75' : ''}">
+                                ${isLocked ? `
+                                    <div class="absolute inset-0 flex flex-col items-center justify-center bg-[#d8eee9]/65">
+                                        <span class="w-12 h-12 rounded-full bg-white border border-[#f0cf82] text-[#b47b1c] flex items-center justify-center text-xl shadow-md">
+                                            <i class="fas fa-lock"></i>
+                                        </span>
+                                        <span class="text-xs font-extrabold text-[#7d520e] bg-[#fff4d6] px-2.5 py-0.5 rounded-full mt-2">Yêu cầu mật khẩu</span>
+                                    </div>
+                                ` : ''}
+                                <span class="absolute bottom-3 right-3 bg-white/90 text-[#2b6f6a] text-xs font-bold px-3 py-1 rounded-full border border-[#c6e5df] shadow-sm">
+                                    <i class="fas fa-image mr-1"></i> ${count} ảnh
+                                </span>
+                            </div>
+                            <div class="p-5 flex-grow flex flex-col justify-between">
+                                <div>
+                                    <h3 class="text-lg font-extrabold text-[#1f4744] group-hover:text-[#3b8a83] transition truncate">
+                                        ${isLocked ? '<i class="fas fa-lock text-[#c88f27] mr-1.5 text-sm"></i>' : ''}${album.title}
+                                    </h3>
+                                    <p class="text-xs text-[#547673] mt-1 line-clamp-2">${album.description || "Không có mô tả"}</p>
+                                </div>
+                                <div class="pt-4 mt-4 border-t border-[#e5f2ef] flex justify-between items-center text-xs text-[#4a706d] font-semibold">
+                                    <span>${isLocked ? "Nhập mật khẩu để mở" : "Mở album"}</span>
+                                    <i class="fas fa-arrow-right text-[#4c9d95]"></i>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                });
+                grid.innerHTML = html;
+            } catch (err) {
+                grid.innerHTML = `<p class="text-[#a83b3b] col-span-full text-center py-8">Lỗi tải album: ${err.message}</p>`;
+            }
+        };
+
+        window.handleCreateAlbum = async function(e) {
+            e.preventDefault();
+            const title = document.getElementById("newAlbumTitle").value.trim();
+            const rawPassword = document.getElementById("newAlbumPassword").value;
+            const description = document.getElementById("newAlbumDesc").value.trim();
+            const coverFile = document.getElementById("newAlbumCover").files[0];
+
+            if (!title) return;
+
+            const passwordHash = await window.hashPassword(rawPassword);
+            let coverUrl = "";
+            if (coverFile) {
+                coverUrl = await window.compressImageFile(coverFile, 800, 0.75);
+            }
+
+            try {
+                await addDoc(collection(db, "albums"), {
+                    title,
+                    description,
+                    coverUrl,
+                    passwordHash,
+                    photos: [],
+                    createdAt: serverTimestamp()
+                });
+                document.getElementById("newAlbumTitle").value = "";
+                document.getElementById("newAlbumPassword").value = "";
+                document.getElementById("newAlbumDesc").value = "";
+                document.getElementById("newAlbumCover").value = "";
+                window.closeCreateAlbumModal();
+                await window.loadAlbums();
+                alert(passwordHash ? "Tạo album có mật khẩu thành công!" : "Tạo album thành công!");
+            } catch (err) {
+                alert("Lỗi tạo album: " + err.message);
+            }
+        };
+
+        window.requestOpenAlbum = async function(albumId) {
+            const docRef = doc(db, "albums", albumId);
+            const snap = await getDoc(docRef);
+            if (!snap.exists()) {
+                alert("Album không tồn tại!");
+                return;
+            }
+            const album = snap.data();
+            if (album.passwordHash) {
+                window.pendingUnlockAlbum = { id: albumId, data: album };
+                document.getElementById("unlockAlbumNameText").innerText = `Nhập mật khẩu để vào album "${album.title}":`;
+                document.getElementById("unlockPasswordInput").value = "";
+                document.getElementById("unlockErrorText").classList.add("hidden");
+                document.getElementById("unlockAlbumModal").classList.remove("hidden");
+                document.getElementById("unlockPasswordInput").focus();
+            } else {
+                renderAlbumDetailData(albumId, album);
+            }
+        };
+
+        window.handleUnlockSubmit = async function(e) {
+            e.preventDefault();
+            if (!window.pendingUnlockAlbum) return;
+            const entered = document.getElementById("unlockPasswordInput").value;
+            const enteredHash = await window.hashPassword(entered);
+
+            if (enteredHash === window.pendingUnlockAlbum.data.passwordHash) {
+                const { id, data } = window.pendingUnlockAlbum;
+                window.pendingUnlockAlbum = null;
+                window.closeUnlockModal();
+                renderAlbumDetailData(id, data);
+            } else {
+                document.getElementById("unlockErrorText").classList.remove("hidden");
+            }
+        };
+
+        function renderAlbumDetailData(albumId, album) {
+            window.currentAlbumId = albumId;
+            window.currentPhotos = album.photos || [];
+
+            document.getElementById("albumsView").classList.add("hidden");
+            document.getElementById("albumDetailView").classList.remove("hidden");
+            document.getElementById("btnBackAlbums").classList.remove("hidden");
+
+            document.getElementById("detailAlbumTitle").innerText = album.title;
+            document.getElementById("detailAlbumDesc").innerText = album.description || "Chưa có mô tả";
+            document.getElementById("detailLockBadge").classList.toggle("hidden", !album.passwordHash);
+            document.getElementById("btnDeleteCurrentAlbum").onclick = () => window.deleteCurrentAlbum(albumId);
+
+            renderPhotosGrid();
+        }
+
+        window.handleChangePasswordSubmit = async function(e) {
+            e.preventDefault();
+            if (!window.currentAlbumId) return;
+            const newPass = document.getElementById("updateAlbumPasswordInput").value;
+            const newHash = await window.hashPassword(newPass);
+
+            try {
+                await updateDoc(doc(db, "albums", window.currentAlbumId), {
+                    passwordHash: newHash
+                });
+                document.getElementById("updateAlbumPasswordInput").value = "";
+                document.getElementById("detailLockBadge").classList.toggle("hidden", !newHash);
+                window.closeChangePasswordModal();
+                alert(newHash ? "Đã cập nhật mật khẩu album!" : "Đã gỡ mật khẩu album!");
+            } catch (err) {
+                alert("Lỗi cập nhật mật khẩu: " + err.message);
+            }
+        };
+
+        function renderPhotosGrid() {
+            const grid = document.getElementById("photosGrid");
+            document.getElementById("detailPhotoCount").innerText = `Tổng số ảnh: ${window.currentPhotos.length}`;
+
+            if (window.currentPhotos.length === 0) {
+                grid.innerHTML = `
+                    <div class="col-span-full pastel-card border-dashed rounded-3xl p-10 text-center space-y-2">
+                        <i class="fas fa-images text-3xl text-[#6cb9af]"></i>
+                        <p class="text-sm text-[#4e726f]">Album này chưa có ảnh. Bấm "Đăng Ảnh Từ Thiết Bị" để thêm ảnh.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            grid.innerHTML = window.currentPhotos.map((photo, index) => `
+                <div class="pastel-card rounded-2xl overflow-hidden group relative">
+                    <img src="${photo.url}" onclick="openLightbox(${index})" alt="${photo.name || 'Ảnh'}" class="w-full h-48 object-cover cursor-pointer group-hover:scale-105 transition duration-300">
+                    <div class="p-2.5 flex justify-between items-center bg-white/95 border-t border-[#e5f2ef]">
+                        <span class="text-xs text-[#2f5653] font-medium truncate max-w-[75%]">${photo.name || `Ảnh ${index + 1}`}</span>
+                        <button onclick="deletePhotoFromAlbum(${index})" title="Xóa ảnh" class="text-[#c24141] hover:text-[#992b2b] text-xs px-1.5 py-1">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </div>
+                </div>
+            `).join("");
+        }
+
+        window.handleUploadPhotos = async function(event) {
+            const files = Array.from(event.target.files || []);
+            if (files.length === 0 || !window.currentAlbumId) return;
+
+            const progressBox = document.getElementById("uploadProgressBar");
+            const progressText = document.getElementById("uploadProgressText");
+            progressBox.classList.remove("hidden");
+
+            try {
+                const newItems = [];
+                for (let i = 0; i < files.length; i++) {
+                    progressText.innerText = `Đang tối ưu và tải ảnh ${i + 1}/${files.length}: ${files[i].name}...`;
+                    const compressedUrl = await window.compressImageFile(files[i], 1280, 0.78);
+                    newItems.push({
+                        name: files[i].name,
+                        url: compressedUrl,
+                        uploadedAt: new Date().toISOString()
+                    });
+                }
+
+                const updatedPhotos = [...newItems, ...window.currentPhotos];
+                await updateDoc(doc(db, "albums", window.currentAlbumId), {
+                    photos: updatedPhotos
+                });
+
+                window.currentPhotos = updatedPhotos;
+                renderPhotosGrid();
+                event.target.value = "";
+                alert(`Đã tải lên thành công ${newItems.length} ảnh!`);
+            } catch (err) {
+                alert("Lỗi tải ảnh: " + err.message);
+            } finally {
+                progressBox.classList.add("hidden");
+            }
+        };
+
+        window.deletePhotoFromAlbum = async function(index) {
+            if (!confirm("Bạn muốn xóa ảnh này khỏi album?")) return;
+            try {
+                const updatedPhotos = window.currentPhotos.filter((_, idx) => idx !== index);
+                await updateDoc(doc(db, "albums", window.currentAlbumId), {
+                    photos: updatedPhotos
+                });
+                window.currentPhotos = updatedPhotos;
+                renderPhotosGrid();
+            } catch (err) {
+                alert("Lỗi xóa ảnh: " + err.message);
+            }
+        };
+
+        window.deleteCurrentAlbum = async function(albumId) {
+            if (!confirm("Xóa vĩnh viễn album này và toàn bộ ảnh bên trong?")) return;
+            try {
+                await deleteDoc(doc(db, "albums", albumId));
+                alert("Đã xóa album!");
+                window.showAlbumsList();
+            } catch (err) {
+                alert("Lỗi xóa album: " + err.message);
+            }
+        };
+    </script>
+
+    <script>
+        function openCreateAlbumModal() {
+            document.getElementById("createAlbumModal").classList.remove("hidden");
+        }
+
+        function closeCreateAlbumModal() {
+            document.getElementById("createAlbumModal").classList.add("hidden");
+        }
+
+        function closeUnlockModal() {
+            window.pendingUnlockAlbum = null;
+            document.getElementById("unlockAlbumModal").classList.add("hidden");
+        }
+
+        function openChangePasswordModal() {
+            document.getElementById("changePasswordModal").classList.remove("hidden");
+        }
+
+        function closeChangePasswordModal() {
+            document.getElementById("changePasswordModal").classList.add("hidden");
+        }
+
+        function showAlbumsList() {
+            window.currentAlbumId = null;
+            document.getElementById("albumDetailView").classList.add("hidden");
+            document.getElementById("albumsView").classList.remove("hidden");
+            document.getElementById("btnBackAlbums").classList.add("hidden");
+            if (typeof loadAlbums === "function") loadAlbums();
+        }
+
+        function openLightbox(index) {
+            const photo = window.currentPhotos[index];
+            if (!photo) return;
+            document.getElementById("lightboxImg").src = photo.url;
+            document.getElementById("lightboxCaption").innerText = photo.name || `Ảnh ${index + 1}`;
+            const dlBtn = document.getElementById("lightboxDownloadBtn");
+            dlBtn.href = photo.url;
+            dlBtn.download = photo.name || `anh-${index + 1}.jpg`;
+            document.getElementById("lightboxModal").classList.remove("hidden");
+        }
+
+        function closeLightbox() {
+            document.getElementById("lightboxModal").classList.add("hidden");
+        }
+    </script>
+</body>
+</html>
